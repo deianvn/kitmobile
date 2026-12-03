@@ -1,0 +1,22 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace = 'io.github.deianvn.kitmobile'
+}
+
+dependencies {
+    api project(':core')
+    api project(':privacy')
+    api project(':analytics')
+    api project(':advertising')
+    api project(':cross-promotion')
+    testImplementation 'junit:junit:4.13.2'
+}
+
+android {
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}

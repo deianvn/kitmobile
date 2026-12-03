@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.library' version '9.3.1' apply false
+    id 'com.android.application' version '9.3.1' apply false
+}
+
+group = 'io.github.deianvn'
+version = '0.1-alpha.1'
+
+subprojects {
+    group = rootProject.group
+    version = rootProject.version
+
+    ['com.android.library', 'com.android.application'].each { pluginId ->
+        pluginManager.withPlugin(pluginId) {
+            android {
+                compileSdk = 36
+
+                defaultConfig {
+                    minSdk = 23
+                }
+
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_17
+                    targetCompatibility = JavaVersion.VERSION_17
+                }
+            }
+        }
+    }
+}
+
+apply from: 'publishing.gradle'

@@ -1,0 +1,93 @@
+import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.tasks.bundling.Jar
+import org.gradle.api.tasks.bundling.Zip
+
+def sourceUrl = 'https://github.com/deianvn/kitmobile'
+def centralRelease = providers.gradleProperty('centralRelease').map { it.toBoolean() }.getOrElse(false)
+def repositoryDirectory = layout.buildDirectory.dir(centralRelease ? 'central-repository' : 'maven-repository')
+def centralBundle = centralRelease ? tasks.register('centralBundle', Zip) {
+    group = 'publishing'
+    description = 'Builds the signed KitMobile Android release bundle for Maven Central.'
+    from(repositoryDirectory)
+    include "io/github/deianvn/*/${project.version}/**"
+    archiveFileName = "kitmobile-${project.version}-central.zip"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+} : null
+
+subprojects { library ->
+    pluginManager.withPlugin('com.android.library') {
+        apply plugin: 'maven-publish'
+
+        android {
+            publishing {
+                singleVariant('release') {
+                    withSourcesJar()
+                }
+            }
+        }
+
+        def documentation = tasks.register('releaseDocumentationJar', Jar) {
+            archiveClassifier = 'javadoc'
+            from(rootProject.file('../README.md'))
+            from(rootProject.file('../docs/version-1-review.md'))
+        }
+
+        publishing {
+            publications {
+                release(MavenPublication) {
+                    artifactId = library.name == 'mobile-services' ? 'kitmobile' : "kitmobile-${library.name}"
+                    artifact(documentation)
+                    library.afterEvaluate {
+                        from library.components.release
+                    }
+
+                    pom {
+                        name = library.name == 'mobile-services' ? 'KitMobile' : "KitMobile ${library.name}"
+                        description = 'Native mobile services for privacy, analytics, advertising, and cross-promotion.'
+                        url = sourceUrl
+                        licenses {
+                            license {
+                                name = 'Apache License, Version 2.0'
+                                url = 'https://www.apache.org/licenses/LICENSE-2.0'
+                            }
+                        }
+                        developers {
+                            developer {
+                                id = 'deianvn'
+                                name = 'deianvn'
+                                url = 'https://github.com/deianvn'
+                            }
+                        }
+                        scm {
+                            url = sourceUrl
+                            connection = "scm:git:${sourceUrl}.git"
+                            developerConnection = 'scm:git:ssh://git@github.com/deianvn/kitmobile.git'
+                        }
+                    }
+                }
+            }
+            repositories {
+                maven {
+                    name = 'staging'
+                    url = repositoryDirectory
+                }
+            }
+        }
+
+        if (centralRelease) {
+            apply plugin: 'signing'
+            signing {
+                def signingKey = providers.gradleProperty('signingKey').orNull
+                if (signingKey) {
+                    useInMemoryPgpKeys(signingKey, providers.gradleProperty('signingPassword').getOrElse(''))
+                } else {
+                    useGpgCmd()
+                }
+                sign publishing.publications.release
+            }
+            centralBundle.configure {
+                dependsOn "${library.path}:publishReleasePublicationToStagingRepository"
+            }
+        }
+    }
+}
